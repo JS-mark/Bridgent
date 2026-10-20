@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-10-20 — v0.5 规划校准：协议跟进主线
+
+### 背景
+
+对照 2026-10 的 MCP 生态做 roadmap 评估：v0.1–v0.3 已发布（npm 最后 publish 2026-07-13），v0.4 Policy Runtime 处于 ADR-033 已冻结、验收基线测试已建、runtime 未实现的阶段。评估发现两个 roadmap 盲区：
+
+1. MCP 规范 2026-07-28 破坏性更新（无状态协议核心、MRTR、`Mcp-Method`/`Mcp-Name` 路由头、`ttlMs` 缓存提示）在 roadmap 中没有任何迁移条目；官方 TS SDK v2 线已实现新规范（2026-10 到 2.3.1），v1.x 进入维护线，而 catalog 钉在 `^1.29.0`。
+2. Prisma 7（GA 2025-11-19，至今约 11 个月）仍被 ADR-014 / v0.3 non-goals 当作条件性非目标，新用户开箱即 7.x，摩擦在变大。
+
+### 已完成
+
+- ✅ 新增 ADR-034：v0.5 主题定为「协议跟进」（SDK v2 / 无状态核心迁移 / MRTR 写入确认评估 / 工具目录缓存提示），v0.4 按 ADR-033 原样收尾不扩 scope。
+- ✅ 新增 ADR-035：Prisma 7 升级路径从条件性非目标转为 v0.5 并行排期调研，结论落地前 ADR-014 继续有效。
+- ✅ `docs/roadmap.md` 新增「v0.5 Planned Scope: Protocol Currency」章节：v0.5.0 SDK v2 无状态迁移 / v0.5.1 MRTR 确认流评估 / v0.5.2 工具目录缓存提示 / 并行 Prisma 7 调研 / Explicit Non-Goals / 验收标准。
+- ✅ `docs/roadmap.md` 原「Deferred v0.5+ Ecosystem Directions」更名 v0.6+，Hub 条目注明对齐官方 MCP registry 元数据格式而非自建私有格式。
+- ✅ 同步公开文档 roadmap 口径：EN/ZH getting-started 路线图行补 v0.5 协议迁移；`changelog.md` 的 Current Roadmap 章节原先还把 tRPC 列为 next（已过期），改为 v0.4 policy → v0.5 协议跟进 → GraphQL → deferred。
+
+### 验证
+
+- ✅ `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false CI=true pnpm --filter @bridgent/docs lint`
+- ✅ `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false CI=true pnpm --filter @bridgent/docs build`（VitePress build complete）
+- 说明：内部 `docs/`（roadmap / decisions / progress）不在任何 lint 任务覆盖范围内，本次未改动 packages 代码，未跑完整 `pnpm check`。
+
+---
+
 ## 2026-07-08 — v0.4 planning calibration
 
 ### 已完成

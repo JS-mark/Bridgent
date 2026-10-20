@@ -231,12 +231,61 @@ v0.4 is complete when:
 - Focused tests cover allowed calls, rejected calls, missing metadata, and unchanged no-policy behavior.
 - Existing full gate still passes: `pnpm turbo run build test typecheck lint`.
 
-### Deferred v0.5+ Ecosystem Directions
+## v0.5 Planned Scope: Protocol Currency (MCP 2026-07-28 Spec / SDK v2)
 
-These remain real product directions, but they should not block v0.4:
+The MCP specification shipped a breaking revision on 2026-07-28: a stateless protocol core (initialize handshake and `Mcp-Session-Id` retired), Multi Round-Trip Requests (`input_required`) replacing held-open server-initiated requests, `Mcp-Method` / `Mcp-Name` routing headers on Streamable HTTP, and `ttlMs` / `cacheScope` caching hints on list responses. The official TypeScript SDK implements the new spec on the v2 line; v1.x is maintenance-only and covers at most the 2025-11-25 spec. Bridgent currently pins `@modelcontextprotocol/sdk@^1.29.0`, and the HTTP transport's `stateful` option is built on the retired session model.
+
+The deprecation window for the old wire shape is roughly twelve months (into mid-2027), so v0.5 turns protocol currency into the next planned theme after v0.4. This is a runtime upgrade plus product opportunity, not a scope expansion: the stateless core simplifies Bridgent transports, MRTR matches the existing Prisma write preview flow, and cache hints serve large generated tool surfaces.
+
+ADR-034 is the binding contract for this track. v0.4 stays unchanged per ADR-033 and is not re-scoped.
+
+### v0.5.0: SDK v2 Stateless Core Migration
+
+- Bump catalog `@modelcontextprotocol/sdk` to the v2 line.
+- HTTP transport drops initialize-handshake and `Mcp-Session-Id` coupling; Streamable HTTP relies on the SDK v2 stateless core with `Mcp-Method` / `Mcp-Name` routing headers.
+- The `stateful` option is removed or redefined; cross-call state must be expressed as explicit tool-argument handles, not transport sessions.
+- stdio and Web handler paths are adapted to the same SDK v2 registration shape.
+- `packages/host-test` protocol harness assertions are updated to the 2026-07-28 wire shape.
+
+### v0.5.1: MRTR Confirmation Flow for Writes (Evaluation)
+
+- Evaluate carrying the Prisma write `dryRun` / `previewToken` confirmation through MRTR `resultType: 'input_required'`.
+- The existing two-step token protocol stays compatible; MRTR is an additive enhancement, not a breaking replacement.
+- If the evaluation defers MRTR, record the decision in an ADR instead of shipping it half-way.
+
+### v0.5.2: Tool Catalog Cache Hints
+
+- tools/list responses carry `ttlMs` / `cacheScope` hints and deterministic ordering, matching the spec, so hosts can cache large generated tool surfaces.
+
+### v0.5 Parallel Investigation: Prisma 7 Upgrade Path
+
+- Promote Prisma 7 from a conditional non-goal to a scheduled investigation (ADR-035): verify schema introspection / DMMF availability under the Prisma 7 Rust-free client and the write-path compatibility story.
+- The output is a follow-up ADR deciding the upgrade path or an explicit stay-on-6.x rationale.
+- This investigation does not gate the protocol migration.
+
+### v0.5 Explicit Non-Goals
+
+- No new dependency on Roots, Sampling, or Logging (deprecated by the 2026-07-28 spec).
+- No `io.modelcontextprotocol/tasks` extension work without a concrete integration user.
+- No OAuth2 authorization hardening (RFC 9207 issuer validation, CIMD); revisit when a hosted / remote deployment track becomes active.
+- No change to ESM-only packaging or the explicit server-file runtime model.
+
+### v0.5 Acceptance Criteria
+
+v0.5 is complete when:
+
+- All transports run on the SDK v2 line and pass the protocol-level host harness.
+- `stateful` is removed or redefined with a documented migration note.
+- MRTR evaluation is either shipped with a runnable example or explicitly deferred by an ADR.
+- The Prisma 7 investigation concludes in a follow-up ADR.
+- The full gate still passes: `pnpm turbo run build test typecheck lint`.
+
+### Deferred v0.6+ Ecosystem Directions
+
+These remain real product directions, but they should not block v0.4 or v0.5:
 
 - GraphQL source adapter, after a concrete integration target is chosen
-- Bridgent Hub or package index
+- Bridgent Hub or package index — aligned with the official MCP registry metadata format rather than a proprietary hub format
 - Private registry or team catalog
 - Hosted control plane
 - OTel/Langfuse/Grafana trace export

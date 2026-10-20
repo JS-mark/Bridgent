@@ -174,7 +174,7 @@ v0.1 established the runtime and package foundation.
 
 Next likely areas:
 
-- tRPC source adapter.
-- GraphQL source adapter.
-- improved Inspector UX.
-- hosted control plane.
+- v0.4 local policy enforcement for generated tool surfaces.
+- v0.5 protocol currency: MCP 2026-07-28 spec / SDK v2 stateless-core migration, MRTR write-confirmation evaluation, tool catalog cache hints, and a parallel Prisma 7 upgrade investigation.
+- GraphQL source adapter once a concrete integration target appears.
+- Improved Inspector UX and a hosted control plane remain deferred.

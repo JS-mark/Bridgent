@@ -4,6 +4,20 @@ ADR-style 决策记录。每条带 **决策 / 上下文 / 后果 / 状态**。
 
 ---
 
+## ADR-034 — v0.5 主题定为「协议跟进」：迁移 MCP spec 2026-07-28 / SDK v2
+
+- **决策**：v0.4 Policy Runtime 按 ADR-033 原样收尾，不扩 scope。新增 v0.5「Protocol Currency」主线：catalog 的 `@modelcontextprotocol/sdk` 升到 v2 线；transport 适配无状态协议核心（废除 initialize 握手与 `Mcp-Session-Id` 依赖、`Mcp-Method` / `Mcp-Name` 路由头、移除或重定义 `stateful` 选项）；评估用 MRTR `resultType: 'input_required'` 承载 Prisma 写入确认（additive，不替换现有 previewToken 协议）；tools/list 带 `ttlMs` / `cacheScope` 缓存提示。Prisma 7 升级路径作为并行调研（ADR-035）。GraphQL、Hub、control plane 继续后置 v0.6+。
+- **上下文**：MCP 规范 2026-07-28 是重写级更新，官方 TS SDK v2 线（2026-10 已到 2.3.1）实现新规范，v1.x 维护线只覆盖到 2025-11-25 规范。Bridgent 钉在 `^1.29.0`，HTTP transport 的 `stateful` 语义建立在被废除的会话模型上。旧形态弃用窗口约 12 个月（至 2027 年中），但 host 生态会逐步默认 v2；此前 roadmap 没有任何协议迁移条目。
+- **后果**：无状态核心反而简化 transport（删 session 处理逻辑）；MRTR 与现有 dryRun / previewToken 两段式同构，可作为规范原生的确认增强；`ttlMs` 提示直接服务 OpenAPI / DB 生成的大工具面。`stateful` 选项需要破坏性变更，0.x 阶段由 minor 版本承载并在 changelog 显著标注迁移说明；`packages/host-test` 断言需更新到新 wire shape。不新增对 Roots / Sampling / Logging 的依赖（规范已弃用），不提前做 OAuth 硬化（CIMD）与 tasks extension。
+- **状态**：✅ Accepted（2026-10-20）；实现属于 v0.5，尚未 shipped
+
+## ADR-035 — Prisma 7 从条件性非目标转为排期调研
+
+- **决策**：在 v0.5 周期并行启动 Prisma 7 可行性调研：验证 Prisma 7（Rust-free client）下 schema 内省 / DMMF 的可用性与 write path 兼容性；产出一份后续 ADR 明确升级路径或继续锁 6.x 的理由。调研结论落地前，ADR-014（锁 6.19.x）继续有效。
+- **上下文**：Prisma 7 于 2025-11-19 GA，至 2026-10 已约 11 个月，生态迁移加速，新用户开箱即 7.x。ADR-014 的「7.x 成为阻塞才支持」条件已接近触发，继续不排期等于把决定权让给时间。
+- **后果**：当前已发布的 Prisma 6.19.x 支持不变；调研不阻塞 v0.5 协议迁移；若结论是升级，需评估 `@bridgent/source-prisma` 对 DMMF / 运行时 API 差异的适配成本并另立 ADR。
+- **状态**：✅ Accepted（2026-10-20）；调研未开始，结论待后续 ADR
+
 ## ADR-033 — v0.4 policy 使用 `withPolicy` 包装，并在调用前 fail closed
 
 - **决策**：v0.4 在 `@bridgent/core` 新增 additive helper `withPolicy(tools, policy)`。它返回仍可传给现有 transport 的 `BridgentTool[]`，不改变 `defineTool`、source adapter 或 transport option。策略只接受可序列化的 declarative config，不接受 callback、正则或异步 evaluator。
