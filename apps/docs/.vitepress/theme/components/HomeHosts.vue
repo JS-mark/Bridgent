@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useData } from 'vitepress'
+import { useData, withBase } from 'vitepress'
 import { computed } from 'vue'
 import { en, zh } from '../home-copy'
 import { useReveal } from '../reveal'
@@ -7,7 +7,7 @@ import { useReveal } from '../reveal'
 const { lang } = useData()
 const copy = computed(() => lang.value.startsWith('zh') ? zh.hosts : en.hosts)
 const root = useReveal()
-const prefixed = (path: string) => lang.value.startsWith('zh') ? `/zh${path}` : path
+const prefixed = (path: string) => withBase(lang.value.startsWith('zh') ? `/zh${path}` : path)
 // Each marquee row loops by translating -50%, so the chips are duplicated.
 const doubledChips = computed(() => [...copy.value.chips, ...copy.value.chips])
 </script>

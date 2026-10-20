@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useData } from 'vitepress'
+import { useData, withBase } from 'vitepress'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { en, zh } from '../home-copy'
 import { icons } from '../icons'
@@ -7,7 +7,7 @@ import { useReveal } from '../reveal'
 
 const { lang } = useData()
 const copy = computed(() => lang.value.startsWith('zh') ? zh.hero : en.hero)
-const prefixed = (path: string) => lang.value.startsWith('zh') ? `/zh${path}` : path
+const prefixed = (path: string) => withBase(lang.value.startsWith('zh') ? `/zh${path}` : path)
 
 const root = useReveal()
 
