@@ -191,14 +191,14 @@ The primary v0.4 theme is **local policy enforcement for generated tool surfaces
 
 ### v0.4.0: Policy Runtime MVP
 
-Contract status: **ADR-033 accepted; implementation not yet shipped.** ADR-033 is the binding contract for v0.4 implementation issues. In particular:
+Contract status: **ADR-033 accepted and implemented; shipped 2026-10-20.** ADR-033 remains the binding contract for policy behavior. In particular:
 
 - The public API is the transport-independent `withPolicy(tools, policy)` helper; transports and source adapter return types stay unchanged.
 - `maxTools` is a setup-time guard over the complete generated list. Per-tool selectors, read-only, safety, and declared-limit checks reject immediately before the original `tool.run`.
 - Deny rules and safety constraints override allow rules. Policy-dependent missing, invalid, or unknown metadata fails closed; limit rules require an explicit `onMissing` choice when opting out of the default denial.
 - Rejected calls use the stable `BRIDGENT_POLICY_DENIED` MCP error payload with `isError: true`; allowed calls retain the existing result stringification.
 - CLI policy labels come from the internal `withPolicy` marker, not from trusting advisory source metadata.
-- This section remains planned scope until the runtime, focused tests, CLI hints, public docs, and full repository gate have landed. Freezing ADR-033 alone does not mark policy support as shipped.
+- The runtime, focused tests (43 policy cases covering the full ADR-033 matrix), CLI policy hints, bilingual public docs, and the full repository gate (`pnpm turbo run build test typecheck lint`, 31/31 tasks) landed on 2026-10-20. Policy support is shipped as `withPolicy` in `@bridgent/core`.
 
 `@bridgent/core` should support an additive policy wrapper for existing `BridgentTool[]`:
 

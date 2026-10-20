@@ -36,6 +36,7 @@ export const en: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: 'Transports', link: '/guide/transports' },
             { text: 'CLI', link: '/guide/cli' },
             { text: 'Inspect', link: '/guide/inspect' },
+            { text: 'Policy', link: '/guide/policy' },
           ],
         },
         {

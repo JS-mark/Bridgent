@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-10-20 — v0.4.0 policy runtime shipped
+
+### 已完成
+
+- ✅ `packages/core/src/policy.ts`：按 ADR-033 契约实现 `withPolicy(tools, policy)`
+  - config 校验与规范化：未知 key / 错误类型 / NaN / 负数小数 / 未知 enum → `BRIDGENT_POLICY_INVALID`（带 path）；后期修改原 policy 对象不影响已编译决定
+  - setup 期护栏：`maxTools` 按预过滤总数计数（固定消息）、重复工具名直接 invalid
+  - 逐工具编译不可变 decision，10 级优先级：metadata 完整性 → tool/source deny → tool/source allow → readOnly → audit → previewToken → rows → outputBytes；deny 高于 allow，安全规则不可被 allowlist 豁免
+  - metadata 依赖 fail-closed（`METADATA_MISSING` / `METADATA_INVALID`）；limits 比较的是 adapter 自强制 hint，缺省默认 deny，`onMissing: 'ignore'` 显式豁免
+  - wrapper 为 async run：拒绝在进入原始回调前抛 `BridgentPolicyError`（原始 run 调用次数保持 0）
+  - 返回数组带 non-enumerable policy marker（core 内部，非 public API）
+- ✅ `registerTools` 只捕获 `BridgentPolicyError`，映射为单行 `BRIDGENT_POLICY_DENIED` JSON payload + `isError: true`；其它异常照旧交给 MCP SDK；被拒工具仍注册（宿主拿到 policy 错误而非 unknown-tool）
+- ✅ `createInspectSummary` 从 marker 输出 server 级 `policy: { enforced: true, rules }`；无 policy 时字段缺省
+- ✅ CLI `inspect --probe`：enforced policy 输出为独立区块（与 advisory metadata 警告明确区分），summary 解析新增 policy 形状校验
+- ✅ 测试：core 新增 43 个 policy 用例（全部 11 个 violation code、setup errors、MCP payload 精确匹配、marker 不可枚举、决定不可变）；CLI 新增 3 个 policy 用例
+- ✅ 公开文档：EN/ZH `Policy` 指南（ADR 三个示例 + limits + Inspector 章节）、changelog v0.4.0 条目、双语言 sidebar、getting-started 引导行
+- ✅ changeset：`@bridgent/core` minor、`@bridgent/cli` patch
+- ✅ `docs/roadmap.md` v0.4 契约状态更新为 shipped（2026-10-20）
+
+### 验证
+
+- ✅ `pnpm turbo run build test typecheck lint`：31/31 tasks 全绿（core 58 tests、cli 20 tests、docs lint + build）
+- 实现过程中处理的问题：`isRecord` 收窄导致后续属性类型退化为 `unknown`（守卫后用接口类型局部别名恢复）、`Error.name` 覆盖需 `override` 修饰符、`noUncheckedIndexedAccess`（测试加 `first()` helper）、antfu 规范（import 排序、for 循环花括号、示例 JSON 经 `lint --fix` 规范化）
+
+---
+
 ## 2026-10-20 — v0.5 规划校准：协议跟进主线
 
 ### 背景

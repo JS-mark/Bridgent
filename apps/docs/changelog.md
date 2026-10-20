@@ -2,6 +2,20 @@
 
 This page summarizes the user-visible product changes by alpha line. For engineering notes and daily implementation logs, see [`docs/progress.md`](https://github.com/js-mark/bridgent/blob/main/docs/progress.md) in the repository.
 
+## v0.4.0 — Local Policy Runtime
+
+`@bridgent/core@0.4.0` adds `withPolicy(tools, policy)`: a local, declarative policy layer enforced at runtime before a tool's `run` executes. ADR-033 is the binding contract.
+
+### Added
+
+- `withPolicy(tools, policy)` wraps any `BridgentTool[]` and returns a transport-agnostic list; existing adapters and transports are unchanged, and policy is strictly opt-in.
+- Tool / source-kind selectors with deny-overrides-allow semantics, exact case-sensitive matching, and AND-ed allowlists. An empty `allow: []` denies everything.
+- `readOnly` mode, a `maxTools` setup guard, `limits.rows` / `limits.outputBytes` ceilings over adapter-enforced hints, and `require.auditForWrites` / `require.previewTokenForWrites` for mutating surfaces.
+- Rejected calls fail closed before the original callback runs and return the stable `BRIDGENT_POLICY_DENIED` single-line JSON payload with `isError: true`. Denied tools stay registered so hosts get the policy error, not unknown-tool.
+- Policy-dependent missing or unknown metadata fails closed (`METADATA_MISSING` / `METADATA_INVALID`); limit rules support an explicit `onMissing: 'deny' | 'ignore'` choice.
+- `bridgent inspect --probe` prints enforced policy rules as a separate block, clearly distinct from advisory metadata warnings.
+- New [Policy guide](./guide/policy) in English and Chinese.
+
 ## v0.3.0 — tRPC Source Adapter
 
 `@bridgent/source-trpc@0.3.0` exposes tRPC v10/v11 routers as MCP tools through the existing explicit server-file model.

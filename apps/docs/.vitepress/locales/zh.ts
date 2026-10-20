@@ -35,6 +35,7 @@ export const zh: LocaleSpecificConfig<DefaultTheme.Config> = {
             { text: '传输层', link: '/zh/guide/transports' },
             { text: 'CLI', link: '/zh/guide/cli' },
             { text: '探查与调试', link: '/zh/guide/inspect' },
+            { text: '策略', link: '/zh/guide/policy' },
           ],
         },
         {

@@ -13,7 +13,23 @@ export interface InspectSummary {
   name: string
   version: string
   transport?: InspectSummaryTransport
+  policy?: InspectSummaryPolicy
   tools: InspectSummaryTool[]
+}
+
+export interface InspectSummaryPolicy {
+  enforced: true
+  rules: {
+    tools?: { allow?: string[], deny?: string[] }
+    sourceKinds?: { allow?: string[], deny?: string[] }
+    readOnly?: boolean
+    maxTools?: number
+    limits?: {
+      rows?: { max: number, onMissing: string }
+      outputBytes?: { max: number, onMissing: string }
+    }
+    require?: { auditForWrites?: boolean, previewTokenForWrites?: boolean }
+  }
 }
 
 export type InspectSummaryTransport = { kind: 'stdio' } | { kind: 'http', host: string, port: number, path: string } | { kind: 'web' }
@@ -129,8 +145,17 @@ function isInspectSummary(value: unknown): value is InspectSummary {
   return typeof value.name === 'string'
     && typeof value.version === 'string'
     && isInspectTransport(value.transport)
+    && isInspectPolicy(value.policy)
     && Array.isArray(value.tools)
     && value.tools.every(isInspectSummaryTool)
+}
+
+function isInspectPolicy(value: unknown): value is InspectSummaryPolicy | undefined {
+  if (value === undefined)
+    return true
+  if (!isRecord(value) || value.enforced !== true || !isRecord(value.rules))
+    return false
+  return true
 }
 
 function isInspectSummaryTool(value: unknown): value is InspectSummaryTool {
@@ -192,6 +217,8 @@ export function formatInspectHints(summary: InspectSummary | undefined, file: st
   info.unshift(`Server: ${summary.name}@${summary.version}`)
   info.push(`Tools: ${summary.tools.length}`)
   info.push(...sourceGroupLines(summary.tools))
+  if (summary.policy)
+    info.push(...policyLines(summary.policy))
 
   const writeTools = summary.tools.filter(tool => tool.metadata?.capability === 'write')
   if (writeTools.length > 0)
@@ -205,6 +232,37 @@ export function formatInspectHints(summary: InspectSummary | undefined, file: st
     warnings.push(`Large generated tool surface (${summary.tools.length}); consider source filters or namespaces.`)
 
   return { info, warnings }
+}
+
+function policyLines(policy: InspectSummaryPolicy): string[] {
+  const lines = ['Policy: enforced at runtime (withPolicy); denied calls fail closed before run']
+  const rules = policy.rules
+  if (rules.tools?.allow)
+    lines.push(`  tools.allow: ${joinTruncated(rules.tools.allow)}`)
+  if (rules.tools?.deny)
+    lines.push(`  tools.deny: ${joinTruncated(rules.tools.deny)}`)
+  if (rules.sourceKinds?.allow)
+    lines.push(`  sourceKinds.allow: ${rules.sourceKinds.allow.join(', ')}`)
+  if (rules.sourceKinds?.deny)
+    lines.push(`  sourceKinds.deny: ${rules.sourceKinds.deny.join(', ')}`)
+  if (rules.readOnly)
+    lines.push('  readOnly: true')
+  if (typeof rules.maxTools === 'number')
+    lines.push(`  maxTools: ${rules.maxTools}`)
+  if (rules.limits?.rows)
+    lines.push(`  limits.rows: max ${rules.limits.rows.max} (missing hints: ${rules.limits.rows.onMissing})`)
+  if (rules.limits?.outputBytes)
+    lines.push(`  limits.outputBytes: max ${rules.limits.outputBytes.max} (missing hints: ${rules.limits.outputBytes.onMissing})`)
+  if (rules.require?.auditForWrites)
+    lines.push('  require.auditForWrites: true')
+  if (rules.require?.previewTokenForWrites)
+    lines.push('  require.previewTokenForWrites: true')
+  return lines
+}
+
+function joinTruncated(values: string[]): string {
+  const head = values.slice(0, 8).join(', ')
+  return values.length > 8 ? `${head}, ... (${values.length} total)` : head
 }
 
 function sourceGroupLines(tools: InspectSummaryTool[]): string[] {

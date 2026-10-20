@@ -145,4 +145,57 @@ describe('inspect command helpers', () => {
     await expect(collectInspectSummary(fixture)).resolves.toBeUndefined()
     expect(Date.now() - startedAt).toBeLessThan(1_500)
   })
+
+  it('parses enforced policy summaries from the sentinel line', () => {
+    expect(parseInspectSummary('__BRIDGENT_INSPECT_SUMMARY__'
+      + '{"name":"app","version":"1.0.0","transport":{"kind":"stdio"},'
+      + '"policy":{"enforced":true,"rules":{"readOnly":true,"maxTools":40}},'
+      + '"tools":[]}')).toEqual({
+      name: 'app',
+      version: '1.0.0',
+      transport: { kind: 'stdio' },
+      policy: { enforced: true, rules: { readOnly: true, maxTools: 40 } },
+      tools: [],
+    })
+
+    expect(parseInspectSummary('__BRIDGENT_INSPECT_SUMMARY__'
+      + '{"name":"app","version":"1.0.0","policy":{"enforced":"yes"},"tools":[]}')).toBeUndefined()
+  })
+
+  it('prints enforced policy rules separately from advisory metadata warnings', () => {
+    const hints = formatInspectHints({
+      name: 'app',
+      version: '1.0.0',
+      policy: {
+        enforced: true,
+        rules: {
+          tools: { allow: ['manual_user_get', 'prisma_user_update'] },
+          sourceKinds: { allow: ['zod', 'prisma'] },
+          readOnly: true,
+          maxTools: 40,
+          limits: { rows: { max: 100, onMissing: 'deny' } },
+          require: { auditForWrites: true },
+        },
+      },
+      tools: [],
+    }, '/tmp/server.ts')
+
+    expect(hints.info).toContain('Policy: enforced at runtime (withPolicy); denied calls fail closed before run')
+    expect(hints.info).toContain('  tools.allow: manual_user_get, prisma_user_update')
+    expect(hints.info).toContain('  sourceKinds.allow: zod, prisma')
+    expect(hints.info).toContain('  readOnly: true')
+    expect(hints.info).toContain('  maxTools: 40')
+    expect(hints.info).toContain('  limits.rows: max 100 (missing hints: deny)')
+    expect(hints.info).toContain('  require.auditForWrites: true')
+  })
+
+  it('prints no policy block when withPolicy was not used', () => {
+    const hints = formatInspectHints({
+      name: 'app',
+      version: '1.0.0',
+      tools: [{ name: 'manual_user_get' }],
+    }, '/tmp/server.ts')
+
+    expect(hints.info.some(line => line.startsWith('Policy:'))).toBe(false)
+  })
 })
