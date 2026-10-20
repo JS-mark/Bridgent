@@ -8,6 +8,6 @@ export { BridgentPolicyError, BridgentPolicySetupError, withPolicy } from './pol
 export type { BridgentPolicy, BridgentPolicyLimitRule, BridgentPolicyRejectionPayload, BridgentPolicyRules, BridgentPolicySelector, BridgentPolicySetupErrorCode, BridgentPolicyViolation, BridgentPolicyViolationCode } from './policy'
 export { registerTools } from './register'
 export { createStdioServer } from './server'
-export type { CreateStdioServerOptions } from './server'
+export type { CreateStdioServerOptions, StdioServerHandle } from './server'
 export { createWebHandler } from './web'
 export type { CreateWebHandlerOptions, WebHandler } from './web'

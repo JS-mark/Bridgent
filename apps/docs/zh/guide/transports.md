@@ -26,7 +26,7 @@ await createStdioServer({
 
 ## HTTP
 
-构建在 MCP 1.x 的 [Streamable HTTP](https://modelcontextprotocol.io/) 规范之上 —— 单一端点同时处理普通的 JSON-RPC POST **以及** SSE 风格的流式响应。
+构建在 MCP 的 [Streamable HTTP](https://modelcontextprotocol.io/) 绑定之上 —— 单一端点同时处理普通的 JSON-RPC POST **以及** SSE 风格的流式响应。
 
 ```ts
 import { createHttpServer, defineTool } from '@bridgent/core'
@@ -37,7 +37,6 @@ const handle = await createHttpServer({
   port: 3333, // default 3333
   path: '/mcp', // default '/mcp'
   host: '127.0.0.1', // default loopback only — pass '0.0.0.0' to expose
-  stateful: true, // default true — set false for stateless / serverless
   tools: [/* ... */],
 })
 
@@ -47,14 +46,13 @@ console.error(`Listening at ${handle.url}`)
 
 CLI:`bridgent serve <file>`。
 
-### 有状态 vs 无状态
+### 无状态核心(MCP 2026-07-28)
 
-- **stateful**(默认):服务器为每个客户端生成一个 `Mcp-Session-Id` cookie/header;后续请求必须回传它。官方 MCP Inspector 与 Claude Code 的 HTTP 传输模式都需要这个。
-- **stateless**:不跟踪会话;每个请求互相独立。在 Cloudflare Workers、Vercel Edge、AWS Lambda 等会话状态无法常驻进程的地方使用。
+没有会话状态:不要求 initialize,也没有 `Mcp-Session-Id`。每个请求自描述、由全新的 server 实例应答,因此端点可以在普通负载均衡后水平扩展,serverless 平台开箱即用。2025 时代的宿主通过 SDK 的无状态 legacy serving 继续工作;新式客户端按 2026-07-28 规范携带 `Mcp-Method` / `Mcp-Name` 路由头。
 
 ### 基于 Node 内置 HTTP
 
-Bridgent **不**引入 Express、Hono 或 Fastify。`createHttpServer` 只是 Node 内置 `http.createServer` 加上 MCP SDK 的 `StreamableHTTPServerTransport` 的薄封装。
+Bridgent **不**引入 Express、Hono 或 Fastify。`createHttpServer` 只是 Node 内置 `http.createServer` 加上 MCP SDK v2 `createMcpHandler` 无状态核心的薄封装。
 
 如果你需要鉴权、限流或 TLS,把 Bridgent 挂在反向代理后面(Caddy / nginx / Cloudflare)—— Bridgent 是有意设计成单一职责的服务器。
 
@@ -69,7 +67,6 @@ import { z } from 'zod'
 const handler = await createWebHandler({
   name: 'hello-web',
   version: '0.0.1',
-  stateful: true, // default true; set false for serverless
   tools: [
     defineTool({
       name: 'add',
@@ -130,6 +127,6 @@ export default app
 
 传输协议本身一致(都是 Streamable HTTP),区别只在集成点。
 
-### Serverless 下的 stateful
+### 从 v0.4 迁移(`stateful`)
 
-如果你的平台是请求级隔离的(Cloudflare Workers 免费版、Vercel Edge),传 `stateful: false`。否则 per-client 的 `Mcp-Session-Id` 撑不过冷启动,客户端在每次请求都会重置。
+`stateful` 选项已移除。无状态核心原生适用于所有平台 —— serverless 不再需要任何配置。跨调用的状态应放进显式的工具入参(handle),而不是 transport 会话。`createStdioServer` 现在返回 `{ close() }` handle,而不是 SDK 的 `McpServer` 实例。

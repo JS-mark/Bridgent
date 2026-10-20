@@ -2,6 +2,24 @@
 
 This page summarizes the user-visible product changes by alpha line. For engineering notes and daily implementation logs, see [`docs/progress.md`](https://github.com/js-mark/bridgent/blob/main/docs/progress.md) in the repository.
 
+## v0.5.0 — Protocol Currency: MCP 2026-07-28 / SDK v2 Stateless Core
+
+`@bridgent/core@0.5.0` migrates every transport onto the MCP SDK v2 stateless core implementing the 2026-07-28 spec revision. ADR-034 is the binding contract.
+
+### Changed
+
+- HTTP and Web transports have no session state: no initialize requirement, no `Mcp-Session-Id`. Every request is self-describing and answered by a fresh server instance — horizontal scaling without sticky sessions, serverless out of the box. Modern traffic carries `Mcp-Method` / `Mcp-Name` routing headers per the new spec.
+- 2025-era hosts keep working unchanged through the SDK's stateless legacy serving; the same server file serves both protocol eras.
+- `registerTool` now passes the Zod object to the SDK directly (Standard Schema); the SDK validates tool inputs before the handler runs.
+- Under the hood the dependency moved from `@modelcontextprotocol/sdk` (v1 maintenance line) to the v2 split packages `@modelcontextprotocol/server` + `@modelcontextprotocol/node`.
+
+### Breaking (0.x minor, per ADR-034)
+
+- The `stateful` option is removed from `createHttpServer` and `createWebHandler`.
+- `createStdioServer` returns a `{ close() }` handle instead of the SDK `McpServer` instance.
+
+Migration notes are in the [Transports guide](./guide/transports).
+
 ## v0.4.0 — Local Policy Runtime
 
 `@bridgent/core@0.4.0` adds `withPolicy(tools, policy)`: a local, declarative policy layer enforced at runtime before a tool's `run` executes. ADR-033 is the binding contract.

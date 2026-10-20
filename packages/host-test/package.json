@@ -15,10 +15,10 @@
   "dependencies": {
     "@bridgent/cli": "workspace:*",
     "@bridgent/core": "workspace:*",
-    "@modelcontextprotocol/sdk": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

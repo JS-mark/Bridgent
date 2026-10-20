@@ -20,57 +20,42 @@ async function readSse(res: Response): Promise<unknown> {
   return JSON.parse(dataLine.slice(5).trim())
 }
 
+function jsonRpc(id: number, method: string, params: unknown): Request {
+  return new Request('http://test.invalid/mcp', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+  })
+}
+
 describe('host-test Web Standard handler', () => {
-  it('handles initialize + tools/list + tools/call via fetch()', async () => {
+  it('serves 2025-era JSON-RPC statelessly with no session header', async () => {
     handler = await createWebHandler({
       name: 'host-test-web',
       version: '0.0.1',
       tools: makeHelloTools(),
     })
 
-    const url = 'http://test.invalid/mcp'
-    const baseHeaders = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json, text/event-stream',
-    }
-
-    const initRes = await handler.fetch(new Request(url, {
-      method: 'POST',
-      headers: baseHeaders,
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'initialize',
-        params: {
-          protocolVersion: '2024-11-05',
-          capabilities: {},
-          clientInfo: { name: 'host-test', version: '0.0.1' },
-        },
-      }),
+    // initialize still works for legacy hosts, but the stateless core never
+    // mints a session id and later requests carry no session header.
+    const initRes = await handler.fetch(jsonRpc(1, 'initialize', {
+      protocolVersion: '2024-11-05',
+      capabilities: {},
+      clientInfo: { name: 'host-test', version: '0.0.1' },
     }))
     expect(initRes.status).toBe(200)
-    const sessionId = initRes.headers.get('mcp-session-id')
-    expect(sessionId).toBeTruthy()
+    expect(initRes.headers.get('mcp-session-id')).toBeNull()
 
-    const sessionHeaders = { ...baseHeaders, 'Mcp-Session-Id': sessionId! }
-
-    const listRes = await handler.fetch(new Request(url, {
-      method: 'POST',
-      headers: sessionHeaders,
-      body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
-    }))
+    const listRes = await handler.fetch(jsonRpc(2, 'tools/list', {}))
     const listBody = await readSse(listRes) as { result: { tools: { name: string }[] } }
     expect(listBody.result.tools.map(t => t.name).sort()).toEqual(['add', 'echo'])
 
-    const callRes = await handler.fetch(new Request(url, {
-      method: 'POST',
-      headers: sessionHeaders,
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 3,
-        method: 'tools/call',
-        params: { name: 'add', arguments: { a: 7, b: 8 } },
-      }),
+    const callRes = await handler.fetch(jsonRpc(3, 'tools/call', {
+      name: 'add',
+      arguments: { a: 7, b: 8 },
     }))
     const callBody = await readSse(callRes) as { result: { content: { text: string }[] } }
     expect(callBody.result.content[0]?.text).toBe('15')

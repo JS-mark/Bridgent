@@ -26,7 +26,7 @@ await createStdioServer({
 
 ## HTTP
 
-Built on the [Streamable HTTP](https://modelcontextprotocol.io/) spec from MCP 1.x — a single endpoint that handles plain JSON-RPC POSTs **and** SSE-style streaming responses.
+Built on the [Streamable HTTP](https://modelcontextprotocol.io/) binding — a single endpoint that handles plain JSON-RPC POSTs **and** SSE-style streaming responses.
 
 ```ts
 import { createHttpServer, defineTool } from '@bridgent/core'
@@ -37,7 +37,6 @@ const handle = await createHttpServer({
   port: 3333, // default 3333
   path: '/mcp', // default '/mcp'
   host: '127.0.0.1', // default loopback only — pass '0.0.0.0' to expose
-  stateful: true, // default true — set false for stateless / serverless
   tools: [/* ... */],
 })
 
@@ -47,14 +46,13 @@ console.error(`Listening at ${handle.url}`)
 
 CLI: `bridgent serve <file>`.
 
-### Stateful vs stateless
+### Stateless core (MCP 2026-07-28)
 
-- **stateful** (default): the server generates a `Mcp-Session-Id` cookie/header per client; subsequent requests must echo it. Required for the official MCP Inspector and Claude Code's HTTP transport mode.
-- **stateless**: no session tracking; every request is independent. Use this for Cloudflare Workers, Vercel Edge, AWS Lambda — anywhere session state can't live in-process.
+There is no session state: no initialize requirement, no `Mcp-Session-Id`. Every request is self-describing and is answered by a fresh server instance, so the endpoint scales horizontally behind a plain load balancer, and serverless platforms work out of the box. 2025-era hosts keep working through the SDK's stateless legacy serving; modern clients carry the `Mcp-Method` / `Mcp-Name` routing headers per the 2026-07-28 spec.
 
 ### Built on Node's built-in HTTP
 
-Bridgent does **not** add Express, Hono, or Fastify. `createHttpServer` is a thin wrapper around Node's built-in `http.createServer` plus the MCP SDK's `StreamableHTTPServerTransport`.
+Bridgent does **not** add Express, Hono, or Fastify. `createHttpServer` is a thin wrapper around Node's built-in `http.createServer` plus the MCP SDK v2 `createMcpHandler` stateless core.
 
 If you want auth, rate limits, or TLS, mount Bridgent behind a reverse proxy (Caddy / nginx / Cloudflare) — Bridgent is intentionally a single-responsibility server.
 
@@ -69,7 +67,6 @@ import { z } from 'zod'
 const handler = await createWebHandler({
   name: 'hello-web',
   version: '0.0.1',
-  stateful: true, // default true; set false for serverless
   tools: [
     defineTool({
       name: 'add',
@@ -130,6 +127,6 @@ export default app
 
 The transport on the wire is identical (Streamable HTTP); only the integration point differs.
 
-### Stateful in serverless
+### Migration from v0.4 (`stateful`)
 
-If your platform is request-scoped (Cloudflare Workers free tier, Vercel Edge), pass `stateful: false`. Otherwise the per-client `Mcp-Session-Id` won't survive cold starts and clients will reset on every request.
+The `stateful` option is gone. The stateless core serves every platform natively — there is nothing to configure for serverless. Cross-call state belongs in explicit tool inputs (handles), not transport sessions. `createStdioServer` now returns a `{ close() }` handle instead of the SDK `McpServer` instance.

@@ -39,7 +39,7 @@ describe('tool metadata', () => {
       'add',
       {
         description: 'Add numbers',
-        inputSchema: tool.inputSchema.shape,
+        inputSchema: tool.inputSchema,
       },
       expect.any(Function),
     )

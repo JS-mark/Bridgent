@@ -241,6 +241,8 @@ ADR-034 is the binding contract for this track. v0.4 stays unchanged per ADR-033
 
 ### v0.5.0: SDK v2 Stateless Core Migration
 
+Status: **shipped 2026-10-20** — the catalog pins `@modelcontextprotocol/server@^2.3.1` + `@modelcontextprotocol/node@^2.1.1` (the v1 `@modelcontextprotocol/sdk` monolith has no v2 line; it was replaced by the split packages). `stateful` is removed, `createStdioServer` returns a `{ close() }` handle, `packages/host-test` asserts both protocol eras end to end (2025 handshake + 2026-07-28 per-request), and the full gate passes 31/31.
+
 - Bump catalog `@modelcontextprotocol/sdk` to the v2 line.
 - HTTP transport drops initialize-handshake and `Mcp-Session-Id` coupling; Streamable HTTP relies on the SDK v2 stateless core with `Mcp-Method` / `Mcp-Name` routing headers.
 - The `stateful` option is removed or redefined; cross-call state must be expressed as explicit tool-argument handles, not transport sessions.

@@ -10,8 +10,7 @@ export default defineConfig({
   sourcemap: true,
   deps: {
     neverBundle: [
-      '@modelcontextprotocol/sdk',
-      /^@modelcontextprotocol\/sdk\/.*/,
+      /^@modelcontextprotocol\/.*/,
       'zod',
     ],
   },

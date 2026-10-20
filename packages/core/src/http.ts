@@ -1,9 +1,8 @@
 import type { Server as HttpServerInstance } from 'node:http'
 import type { BridgentTool } from './define-tool'
-import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
+import { toNodeHandler } from '@modelcontextprotocol/node'
+import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import { maybeEmitInspectSummary } from './inspect-summary'
 import { renderLandingPage, wantsLandingPage } from './landing-page'
 import { registerTools } from './register'
@@ -18,8 +17,6 @@ export interface CreateHttpServerOptions {
   path?: string
   /** Default '127.0.0.1' (loopback only). Pass '0.0.0.0' to expose. */
   host?: string
-  /** Default true. False enables stateless mode. */
-  stateful?: boolean
 }
 
 export interface HttpServerHandle {
@@ -27,39 +24,33 @@ export interface HttpServerHandle {
   raw: HttpServerInstance
   /** Resolved URL (e.g. http://127.0.0.1:3333/mcp). */
   url: string
-  /** Cleanly close the server (and its underlying MCP transport). */
+  /** Cleanly close the server (and in-flight MCP exchanges). */
   close: () => Promise<void>
 }
 
-function createMcp(opts: CreateHttpServerOptions): McpServer {
-  const mcp = new McpServer({ name: opts.name, version: opts.version })
-  registerTools(mcp, opts.tools)
-  return mcp
-}
-
-async function createTransport(opts: CreateHttpServerOptions, stateful: boolean): Promise<StreamableHTTPServerTransport> {
-  const transport = new StreamableHTTPServerTransport({
-    sessionIdGenerator: stateful ? () => randomUUID() : undefined,
-  })
-  await createMcp(opts).connect(transport)
-  return transport
-}
-
 /**
- * Start an MCP server over Streamable HTTP (1.29 spec — superset of SSE).
+ * Start an MCP server over Streamable HTTP on the SDK v2 stateless core.
  *
- * Uses Node's built-in `http.createServer` (no express / hono / fastify).
- * Default mode is stateful: the server generates a `Mcp-Session-Id` per client
- * and demands it on subsequent requests. Pass `stateful: false` for serverless.
+ * Uses Node's built-in `http.createServer` (no express / hono / fastify)
+ * wrapping the SDK's `createMcpHandler`. There is no initialize handshake
+ * requirement and no `Mcp-Session-Id`: every request is self-describing and
+ * answered by a fresh server instance, so the endpoint scales horizontally
+ * without sticky sessions. 2025-era hosts keep working through the SDK's
+ * stateless legacy serving; modern traffic carries `Mcp-Method` /
+ * `Mcp-Name` routing headers per the 2026-07-28 spec.
  */
 export async function createHttpServer(opts: CreateHttpServerOptions): Promise<HttpServerHandle> {
   const port = opts.port ?? 3333
   const host = opts.host ?? '127.0.0.1'
   const path = opts.path ?? '/mcp'
   maybeEmitInspectSummary(opts, { kind: 'http', host, port, path })
-  const stateful = opts.stateful ?? true
 
-  const statefulTransport = stateful ? await createTransport(opts, true) : undefined
+  const handler = createMcpHandler(() => {
+    const server = new McpServer({ name: opts.name, version: opts.version })
+    registerTools(server, opts.tools)
+    return server
+  })
+  const nodeHandler = toNodeHandler(handler)
 
   const landingUrl = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}${path}`
 
@@ -81,17 +72,7 @@ export async function createHttpServer(opts: CreateHttpServerOptions): Promise<H
       return
     }
 
-    const handle = async (): Promise<void> => {
-      const transport = statefulTransport ?? await createTransport(opts, false)
-      if (!statefulTransport) {
-        res.once('close', () => {
-          transport.close().catch(() => {})
-        })
-      }
-      await transport.handleRequest(req, res)
-    }
-
-    handle().catch((err) => {
+    Promise.resolve(nodeHandler(req, res)).catch((err) => {
       if (!res.writableEnded) {
         res.statusCode = 500
         res.setHeader('Content-Type', 'application/json')
@@ -108,7 +89,7 @@ export async function createHttpServer(opts: CreateHttpServerOptions): Promise<H
     raw: httpServer,
     url: `http://${host}:${port}${path}`,
     close: async () => {
-      await statefulTransport?.close().catch(() => {})
+      await handler.close().catch(() => {})
       await new Promise<void>((resolve, reject) => {
         httpServer.close(err => (err ? reject(err) : resolve()))
       })

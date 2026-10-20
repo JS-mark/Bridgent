@@ -81,4 +81,4 @@ The inspector lets you list tools, send `tools/call`, and inspect results withou
 - Browse [examples](https://github.com/js-mark/bridgent/tree/main/examples)
 - Try shipped source adapters: [OpenAPI](./from-openapi), [Prisma](./from-prisma), [Drizzle](./from-drizzle), [tRPC](./from-trpc), or [Zod](./from-zod)
 - Lock a generated surface down with [local policy](./policy) before sharing the server
-- Roadmap: v0.5 migrates the runtime to the MCP 2026-07-28 spec (SDK v2 stateless core); GraphQL remains later until a concrete integration target appears
+- Roadmap: v0.5 adopts the MCP 2026-07-28 spec (stateless core shipped; MRTR write confirmation and tool catalog cache hints next); GraphQL remains later until a concrete integration target appears

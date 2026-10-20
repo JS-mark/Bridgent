@@ -1,3 +1,4 @@
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { createWebHandler, defineTool } from '../src'
@@ -19,83 +20,86 @@ async function readSseFirstMessage(res: Response): Promise<unknown> {
   return JSON.parse(dataLine.slice(5).trim())
 }
 
-function initializeRequest(id: number): Request {
+function jsonRpcRequest(id: number, method: string, params: unknown): Request {
   return new Request('http://test.invalid/mcp', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Accept': 'application/json, text/event-stream',
     },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id,
-      method: 'initialize',
-      params: {
-        protocolVersion: '2024-11-05',
-        capabilities: {},
-        clientInfo: { name: 'vitest', version: '0.0.1' },
-      },
-    }),
+    body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
   })
 }
 
-function listToolsRequest(id: number, sessionId?: string): Request {
-  return new Request('http://test.invalid/mcp', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json, text/event-stream',
-      ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
-    },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id,
-      method: 'tools/list',
-      params: {},
-    }),
-  })
-}
+const addTool = defineTool({
+  name: 'add',
+  description: 'Add two numbers',
+  inputSchema: z.object({ a: z.number(), b: z.number() }),
+  run: ({ a, b }) => a + b,
+})
 
-describe('createWebHandler', () => {
-  it('handles initialize → tools/list over Web Standard fetch', async () => {
+describe('createWebHandler (SDK v2 stateless core)', () => {
+  it('serves 2025-era hosts statelessly with no Mcp-Session-Id', async () => {
     const handler = await createWebHandler({
-      name: 'web-test',
+      name: 'web-legacy-test',
       version: '0.0.1',
-      tools: [
-        defineTool({
-          name: 'add',
-          description: 'Add two numbers',
-          inputSchema: z.object({ a: z.number(), b: z.number() }),
-          run: ({ a, b }) => a + b,
-        }),
-      ],
+      tools: [addTool],
     })
     cleanup = handler.close
 
-    const initRes = await handler.fetch(initializeRequest(1))
+    const initRes = await handler.fetch(jsonRpcRequest(1, 'initialize', {
+      protocolVersion: '2024-11-05',
+      capabilities: {},
+      clientInfo: { name: 'vitest', version: '0.0.1' },
+    }))
     expect(initRes.status).toBe(200)
-    const sessionId = initRes.headers.get('mcp-session-id')
-    expect(sessionId).toBeTruthy()
+    expect(initRes.headers.get('mcp-session-id')).toBeNull()
     const initBody = await readSseFirstMessage(initRes) as { result: { serverInfo: { name: string } } }
-    expect(initBody.result.serverInfo.name).toBe('web-test')
+    expect(initBody.result.serverInfo.name).toBe('web-legacy-test')
 
-    const listRes = await handler.fetch(listToolsRequest(2, sessionId!))
+    const listRes = await handler.fetch(jsonRpcRequest(2, 'tools/list', {}))
     expect(listRes.status).toBe(200)
     const listBody = await readSseFirstMessage(listRes) as { result: { tools: { name: string }[] } }
     expect(listBody.result.tools.map(t => t.name)).toContain('add')
+  }, 15_000)
+
+  it('serves the 2026-07-28 per-request era end to end', async () => {
+    const handler = await createWebHandler({
+      name: 'web-modern-test',
+      version: '0.0.1',
+      tools: [addTool],
+    })
+    cleanup = handler.close
+
+    const client = new Client(
+      { name: 'vitest', version: '0.0.1' },
+      { versionNegotiation: { mode: 'auto' } },
+    )
+    const transport = new StreamableHTTPClientTransport(new URL('http://test.invalid/mcp'), {
+      fetch: (url, init) => handler.fetch(new Request(url, init)),
+    })
+    await client.connect(transport)
+
+    try {
+      expect(client.getProtocolEra()).toBe('modern')
+
+      const call = await client.callTool({ name: 'add', arguments: { a: 20, b: 22 } })
+      const content = call.content[0]
+      if (content?.type === 'text')
+        expect(content.text).toBe('42')
+      else
+        throw new Error(`expected text content, got ${JSON.stringify(content)}`)
+    }
+    finally {
+      await client.close()
+    }
   }, 15_000)
 
   it('returns the landing page for browser GET (Accept: text/html)', async () => {
     const handler = await createWebHandler({
       name: 'web-landing-test',
       version: '0.1.0',
-      tools: [
-        defineTool({
-          name: 'add',
-          inputSchema: z.object({ a: z.number(), b: z.number() }),
-          run: ({ a, b }) => a + b,
-        }),
-      ],
+      tools: [addTool],
     })
     cleanup = handler.close
 
@@ -132,33 +136,4 @@ describe('createWebHandler', () => {
     // Response shape comes from the transport, not the landing page.
     expect(mcpGet.headers.get('content-type')).not.toMatch(/text\/html/)
   })
-
-  it('handles repeated requests in stateless mode', async () => {
-    const handler = await createWebHandler({
-      name: 'web-stateless-test',
-      version: '0.0.1',
-      stateful: false,
-      tools: [
-        defineTool({
-          name: 'add',
-          inputSchema: z.object({ a: z.number(), b: z.number() }),
-          run: ({ a, b }) => a + b,
-        }),
-      ],
-    })
-    cleanup = handler.close
-
-    const first = await handler.fetch(initializeRequest(1))
-    expect(first.status).toBe(200)
-    expect(first.headers.get('mcp-session-id')).toBeNull()
-
-    const second = await handler.fetch(initializeRequest(2))
-    expect(second.status).toBe(200)
-    expect(second.headers.get('mcp-session-id')).toBeNull()
-
-    const list = await handler.fetch(listToolsRequest(3))
-    expect(list.status).toBe(200)
-    const listBody = await readSseFirstMessage(list) as { result: { tools: { name: string }[] } }
-    expect(listBody.result.tools.map(t => t.name)).toContain('add')
-  }, 15_000)
 })

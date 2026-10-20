@@ -81,4 +81,4 @@ Inspector 让你列出工具、发送 `tools/call`、查看结果,全程不需�
 - 浏览[示例](https://github.com/js-mark/bridgent/tree/main/examples)
 - 试试已发布的数据源适配器:[OpenAPI](./from-openapi)、[Prisma](./from-prisma)、[Drizzle](./from-drizzle)、[tRPC](./from-trpc) 或 [Zod](./from-zod)
 - 共享服务器前,用[本地策略](./policy)收紧生成的工具面
-- 路线图:v0.5 将运行时迁移到 MCP 2026-07-28 规范(SDK v2 无状态核心);GraphQL 会等具体集成目标出现后再做
+- 路线图:v0.5 落地 MCP 2026-07-28 规范(无状态核心已发布;MRTR 写入确认与工具目录缓存提示在路上);GraphQL 会等具体集成目标出现后再做

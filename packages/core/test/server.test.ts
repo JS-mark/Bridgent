@@ -28,10 +28,11 @@ describe('defineTool', () => {
 })
 
 describe('mcp sdk surface', () => {
-  it('exposes McpServer and StdioServerTransport', async () => {
-    const mcp = await import('@modelcontextprotocol/sdk/server/mcp')
-    const stdio = await import('@modelcontextprotocol/sdk/server/stdio')
-    expect(mcp.McpServer).toBeTypeOf('function')
-    expect(stdio.StdioServerTransport).toBeTypeOf('function')
+  it('exposes the SDK v2 server entry points', async () => {
+    const server = await import('@modelcontextprotocol/server')
+    const stdio = await import('@modelcontextprotocol/server/stdio')
+    expect(server.McpServer).toBeTypeOf('function')
+    expect(server.createMcpHandler).toBeTypeOf('function')
+    expect(stdio.serveStdio).toBeTypeOf('function')
   })
 })

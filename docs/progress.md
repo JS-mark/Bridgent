@@ -4,6 +4,33 @@
 
 ---
 
+## 2026-10-20 — v0.5.0 SDK v2 无状态核心迁移 shipped
+
+### 调研结论（与 roadmap 假设的差异）
+
+- **没有 `@modelcontextprotocol/sdk@2` 单包**：v2 把单包拆成了 `@modelcontextprotocol/server` / `client` / `core` / `node` / `express` / `hono` / `fastify` / `server-legacy` / `codemod`。npm 上的 `sdk@2.3.1` 不是迁移目标。
+- 服务端新入口：stdio 走 `serveStdio(factory)`（返回 `{ close() }` handle，每个连接 pin 一个 factory 实例）；HTTP/Web 走 `createMcpHandler(factory)`（返回 web-standard `{ fetch, close }`），Node 侧用 `@modelcontextprotocol/node` 的 `toNodeHandler` 适配。
+- 默认 `legacy: 'stateless'`：同一端点同时服务 2026-07-28 每请求时代（无 initialize、无 `Mcp-Session-Id`、`Mcp-Method`/`Mcp-Name` 路由头）和 2025 时代（无状态 legacy serving，2025 的 GET/DELETE 会话操作返回 405）。
+- `registerTool` v2 直接收 zod object（Standard Schema），旧的 `.shape` 传法变成 deprecated 重载。
+- zod peer 要求 `^4.2.0`，catalog 已是 `^4.4.3` ✓。
+
+### 已完成
+
+- catalog：`@modelcontextprotocol/sdk ^1.29.0` → `@modelcontextprotocol/server ^2.3.1` + `@modelcontextprotocol/node ^2.1.1`（+ 测试用 `@modelcontextprotocol/client ^2.3.1`）。
+- `packages/core`：`register.ts` 直接传 zod object；`server.ts` 改 `serveStdio`（返回类型 `StdioServerHandle`）；`http.ts` 改 `createMcpHandler` + `toNodeHandler`；`web.ts` 改 `createMcpHandler`。**`stateful` 选项从 http/web 移除**（ADR-034 允许的 0.x minor 破坏性变更），landing page / 404 路由 / inspect summary 行为保持。
+- tsdown neverBundle（core + cli）：`@modelcontextprotocol/sdk` 精确项 → `/^@modelcontextprotocol\//.*/` 作用域正则。
+- core 测试：http/web 增加新协议时代端到端用例（SDK client `versionNegotiation: { mode: 'auto' }` → `getProtocolEra() === 'modern'` → listTools/callTool），旧时代断言改为无会话（`mcp-session-id` 为 null、无会话头直接 tools/list）；metadata 测试的 inputSchema 断言更新为 zod object。
+- host-test（协议级 harness）：三个测试文件迁到 v2 client；stdio/http 各增加 modern-era 用例并断言 era；web 原始 JSON-RPC 断言改为无会话；CLI 冒烟不变（走 v2 client 默认 2025 握手）。
+- 公开文档：EN/ZH transports 重写 stateful 章节为「无状态核心」+ 迁移说明；changelog v0.5.0 条目（含 breaking 说明）；getting-started 路线图行更新。
+- changeset：`@bridgent/core` minor。
+
+### 验证
+
+- ✅ `pnpm turbo run build test typecheck lint`：31/31 tasks 全绿（core 58 tests + host-test 6 tests 双时代 e2e + cli 20 tests）
+- 🟡 examples 无需改动（grep 确认无人使用 `stateful`；`await createStdioServer(...)` 用法不受返回类型变化影响）
+
+---
+
 ## 2026-10-20 — v0.4.0 policy runtime shipped
 
 ### 已完成

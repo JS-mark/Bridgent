@@ -14,8 +14,7 @@ export default defineConfig({
   deps: {
     neverBundle: [
       '@bridgent/core',
-      '@modelcontextprotocol/sdk',
-      /^@modelcontextprotocol\/sdk\/.*/,
+      /^@modelcontextprotocol\/.*/,
       'zod',
       'citty',
       'consola',
