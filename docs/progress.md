@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-10-20 — v0.5.1 评估收口 + v0.5.2 cacheHints shipped + ADR-035 Prisma 7 调研闭环
+
+### v0.5.1 MRTR 评估（ADR-036：设计已验证、实现推迟）
+
+- ✅ 实测 SDK v2.3.1 类型：`ToolCallback` 可返回 `InputRequiredResult`；`inputRequired.elicit` + `acceptedContent(ctx.mcpReq.inputResponses, key, schema)` 构成完整确认回路；`requestState` 为攻击者可控输入，跨实例需 `createRequestStateCodec` HMAC。SDK 文档 deploy 示例与 Prisma 写确认 1:1 同构。
+- ✅ 决策推迟实现：需要先扩展 core `run` 契约（ctx + 协议返回值透传哨兵，应另立 ADR）+ source-prisma 七类写工具的第二确认模式 + 真实 host 集成数据支撑信任模型切换。触发条件记录在 ADR-036。
+
+### v0.5.2 工具目录缓存提示（shipped）
+
+- ✅ `packages/core/src/cache-hints.ts`：`BridgentCacheHints` 类型 + setup 期校验（SDK 的构造期 RangeError 在按请求建实例模型下会推迟到首个请求，自行提前校验保证 fail-fast）。
+- ✅ 三个 transport 均接受 `cacheHints` 并透传给 `McpServerOptions`；SDK 默认已发送 `ttlMs: 0 / cacheScope: 'private'`（规范合规自动获得）。
+- ✅ 测试：7 个用例（非法 hints 五类启动期拒绝 + 合法值 + 现代客户端 e2e）。
+- ✅ 文档：EN/ZH transports「缓存提示」小节、changelog、changeset（core patch）。
+
+### ADR-035 Prisma 7 调研（结论 = ADR-037）
+
+- ✅ 关键事实：`Prisma.dmmf` 在 v7 运行时已移除（orm#27028）；v7 generator `output` 必填、客户端不再进 node_modules，`readDefaultDmmf()` 的 `import('@prisma/client')` 集成缝失效；DMMF 本就是内部 API（discussion #20412）；官方方向是构建期元数据（`@prisma/get-dmmf` / companion generator）。
+- ✅ 决策：维持 6.19.x（ADR-014 继续有效）；Prisma 7 支持设计为显式元数据输入的新集成模式 `fromPrisma({ client, models })`，触发条件是出现真实 Prisma 7 用户。
+
+### 验证
+
+- ✅ `pnpm --filter @bridgent/core test`（cacheHints 7/7；随后跑完整门禁见下）
+- ✅ `pnpm turbo run build test typecheck lint`
+
+---
+
 ## 2026-10-20 — v0.5.0 SDK v2 无状态核心迁移 shipped
 
 ### 调研结论（与 roadmap 假设的差异）

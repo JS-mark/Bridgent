@@ -50,6 +50,21 @@ CLI: `bridgent serve <file>`.
 
 There is no session state: no initialize requirement, no `Mcp-Session-Id`. Every request is self-describing and is answered by a fresh server instance, so the endpoint scales horizontally behind a plain load balancer, and serverless platforms work out of the box. 2025-era hosts keep working through the SDK's stateless legacy serving; modern clients carry the `Mcp-Method` / `Mcp-Name` routing headers per the 2026-07-28 spec.
 
+### Cache hints
+
+For 2026-07-28 clients, cacheable results (including `tools/list`) are emitted with the spec's conservative defaults (`ttlMs: 0`, `cacheScope: 'private'`) automatically. Stable read-only surfaces can opt into longer TTLs:
+
+```ts
+await createHttpServer({
+  name: 'catalog',
+  version: '0.0.1',
+  tools,
+  cacheHints: { 'tools/list': { ttlMs: 60_000, cacheScope: 'private' } },
+})
+```
+
+Invalid hints (negative or fractional `ttlMs`, unknown methods or fields) throw at startup, not on the first request. Responses to 2025-era requests are never affected.
+
 ### Built on Node's built-in HTTP
 
 Bridgent does **not** add Express, Hono, or Fastify. `createHttpServer` is a thin wrapper around Node's built-in `http.createServer` plus the MCP SDK v2 `createMcpHandler` stateless core.

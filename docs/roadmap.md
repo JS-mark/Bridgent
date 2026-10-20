@@ -251,15 +251,21 @@ Status: **shipped 2026-10-20** — the catalog pins `@modelcontextprotocol/serve
 
 ### v0.5.1: MRTR Confirmation Flow for Writes (Evaluation)
 
+Status: **evaluated 2026-10-20 — implementation deferred by ADR-036.** The SDK surface was verified against v2.3.1 (`ToolCallback` may return `InputRequiredResult`; `inputRequired.elicit` + `acceptedContent(ctx.mcpReq.inputResponses, …)`; `requestState` requires HMAC via `createRequestStateCodec` for cross-instance safety). Deferred because it first needs a core `run`-contract extension (ctx + protocol passthrough), a second confirmation mode across all seven Prisma write tools, and real host-integration data on the trust-model shift. Triggers are recorded in the ADR.
+
 - Evaluate carrying the Prisma write `dryRun` / `previewToken` confirmation through MRTR `resultType: 'input_required'`.
 - The existing two-step token protocol stays compatible; MRTR is an additive enhancement, not a breaking replacement.
 - If the evaluation defers MRTR, record the decision in an ADR instead of shipping it half-way.
 
 ### v0.5.2: Tool Catalog Cache Hints
 
+Status: **shipped 2026-10-20** — all three transports accept an optional `cacheHints` option (validated at setup). The SDK emits the spec's conservative defaults (`ttlMs: 0`, `cacheScope: 'private'`) on every cacheable 2026-07-28 result by default, so compliance is automatic; `cacheHints` is the opt-in for stable read-only surfaces.
+
 - tools/list responses carry `ttlMs` / `cacheScope` hints and deterministic ordering, matching the spec, so hosts can cache large generated tool surfaces.
 
 ### v0.5 Parallel Investigation: Prisma 7 Upgrade Path
+
+Status: **concluded 2026-10-20 by ADR-037** — stay on 6.19.x. `Prisma.dmmf` is removed from the v7 runtime and the v7 generator's required `output` breaks the `@prisma/client` import seam; Prisma 7 support will be a new explicit-metadata integration mode (`fromPrisma({ client, models })` with build-time DMMF via `@prisma/get-dmmf`) when a real user appears.
 
 - Promote Prisma 7 from a conditional non-goal to a scheduled investigation (ADR-035): verify schema introspection / DMMF availability under the Prisma 7 Rust-free client and the write-path compatibility story.
 - The output is a follow-up ADR deciding the upgrade path or an explicit stay-on-6.x rationale.

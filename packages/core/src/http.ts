@@ -1,8 +1,10 @@
 import type { Server as HttpServerInstance } from 'node:http'
+import type { BridgentCacheHints } from './cache-hints'
 import type { BridgentTool } from './define-tool'
 import { createServer } from 'node:http'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { validateCacheHints } from './cache-hints'
 import { maybeEmitInspectSummary } from './inspect-summary'
 import { renderLandingPage, wantsLandingPage } from './landing-page'
 import { registerTools } from './register'
@@ -17,6 +19,8 @@ export interface CreateHttpServerOptions {
   path?: string
   /** Default '127.0.0.1' (loopback only). Pass '0.0.0.0' to expose. */
   host?: string
+  /** Optional cache hints for 2026-07-28 clients (SEP-2549). Defaults: ttlMs 0, cacheScope private. */
+  cacheHints?: BridgentCacheHints
 }
 
 export interface HttpServerHandle {
@@ -44,9 +48,10 @@ export async function createHttpServer(opts: CreateHttpServerOptions): Promise<H
   const host = opts.host ?? '127.0.0.1'
   const path = opts.path ?? '/mcp'
   maybeEmitInspectSummary(opts, { kind: 'http', host, port, path })
+  validateCacheHints(opts.cacheHints, 'cacheHints')
 
   const handler = createMcpHandler(() => {
-    const server = new McpServer({ name: opts.name, version: opts.version })
+    const server = new McpServer({ name: opts.name, version: opts.version }, { cacheHints: opts.cacheHints })
     registerTools(server, opts.tools)
     return server
   })

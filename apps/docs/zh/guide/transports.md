@@ -50,6 +50,21 @@ CLI:`bridgent serve <file>`。
 
 没有会话状态:不要求 initialize,也没有 `Mcp-Session-Id`。每个请求自描述、由全新的 server 实例应答,因此端点可以在普通负载均衡后水平扩展,serverless 平台开箱即用。2025 时代的宿主通过 SDK 的无状态 legacy serving 继续工作;新式客户端按 2026-07-28 规范携带 `Mcp-Method` / `Mcp-Name` 路由头。
 
+### 缓存提示
+
+对 2026-07-28 客户端,可缓存结果(含 `tools/list`)自动带上规范的保守默认值(`ttlMs: 0`、`cacheScope: 'private'`)。稳定的只读工具面可以选择更长的 TTL:
+
+```ts
+await createHttpServer({
+  name: 'catalog',
+  version: '0.0.1',
+  tools,
+  cacheHints: { 'tools/list': { ttlMs: 60_000, cacheScope: 'private' } },
+})
+```
+
+非法的 hints(负数或小数 `ttlMs`、未知方法或字段)在启动时抛错,而不是等到第一个请求。2025 时代请求不受影响。
+
 ### 基于 Node 内置 HTTP
 
 Bridgent **不**引入 Express、Hono 或 Fastify。`createHttpServer` 只是 Node 内置 `http.createServer` 加上 MCP SDK v2 `createMcpHandler` 无状态核心的薄封装。

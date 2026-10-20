@@ -4,6 +4,21 @@ ADR-style 决策记录。每条带 **决策 / 上下文 / 后果 / 状态**。
 
 ---
 
+## ADR-036 — v0.5.1 MRTR 写入确认：设计已验证，实现推迟
+
+- **决策**：推迟 MRTR（`input_required`）写入确认的产品化实现。现有 Prisma 写入 `dryRun` / `previewToken` 两段式协议保持不变（无状态核心下同进程内继续工作：工具对象在模块作用域创建一次，token store 跨请求存活）。本 ADR 记录已验证的设计供实现时直接采用。
+- **上下文（评估结论，基于 SDK v2.3.1 实测类型）**：SDK 侧接缝完整——`ToolCallback` 返回 `CallToolResult | InputRequiredResult`；`inputRequired({ inputRequests, requestState })` + `inputRequired.elicit({ message, requestedSchema })` 构建确认问题；重试侧用 `acceptedContent(ctx.mcpReq.inputResponses, 'confirm', schema)` 读回确认值；SDK 文档的 deploy 示例与 Prisma 写确认 1:1 同构。`requestState` 经客户端往返、属攻击者可控输入，跨实例安全需 `createRequestStateCodec({ key })` HMAC/AEAD 保护。2025 时代连接由 SDK legacy shim 以同 handler 形状兼容。
+- **推迟原因**：(1) core 的 `defineTool.run` 契约是 `(input) => JSON-serializable`，MRTR 需要两处契约扩展——run 接收 ctx（读 `inputResponses`）、返回协议级 `InputRequiredResult` 的透传哨兵（不得被 JSON.stringify）——这改变 core 的核心简单性承诺，应先有独立 ADR 再实现；(2) source-prisma 需为 7 类写工具增加第二种确认模式，与 ADR-033 policy 的 `previewTokenForWrites` 语义交织，体量是一个完整 minor；(3) 信任模型不同——previewToken 强制模型展示其看过 preview，MRTR 把确认交给 host/人，切换默认值需要真实 host 集成数据支撑。
+- **后果**：v0.5.1 以「评估完成 + 设计冻结」收口，不交付半成品。实现触发条件：出现具体 host 集成要求 host 中介确认，或水平扩展部署中进程内 previewToken 失效成为实际阻塞（MRTR + requestState codec 是规范原生解法）。
+- **状态**：✅ Accepted（2026-10-20）；v0.5.1 评估闭环，实现推迟
+
+## ADR-037 — Prisma 7 调研结论（执行 ADR-035）：维持 6.x，Prisma 7 走显式元数据输入的新集成模式
+
+- **决策**：`@bridgent/source-prisma` 继续锁 Prisma 6.19.x（ADR-014 继续有效）。Prisma 7 支持不做原地升级，而是设计为显式元数据输入的新模式（形如 `fromPrisma({ client, models })`，命名实现时定）：元数据来自用户构建期产物（官方 `@prisma/get-dmmf` 或 Prisma 计划中 `prisma-client` 之上的 companion generator），不再运行时读取 `Prisma.dmmf`。
+- **调研结论（2026-10-20）**：(1) `Prisma.dmmf` 在 v7 的 `prisma-client` generator 运行时已移除（orm#27028），官方方向是构建期写盘的静态元数据；DMMF 本就是内部 API（discussion #20412）。(2) v7 generator `output` 必填、客户端不再生成进 `node_modules`——`readDefaultDmmf()` 的 `import('@prisma/client')` 集成缝直接失效。(3) v7 ESM-only、实例化强制 driver adapter、`prisma-client-js` 废弃；但用户传入 client 实例的查询 API 面不变。
+- **后果**：升级路径已具名——查询面复用现实现，把 `readDefaultDmmf()` 替换为显式 `models` 入参并在文档引导用户构建期产出元数据；guard / audit / preview-token / idempotency 逻辑不动。触发条件：出现真实的 Prisma 7 用户需求。
+- **状态**：✅ Accepted（2026-10-20）；ADR-035 调研闭环，实现未排期
+
 ## ADR-034 — v0.5 主题定为「协议跟进」：迁移 MCP spec 2026-07-28 / SDK v2
 
 - **决策**：v0.4 Policy Runtime 按 ADR-033 原样收尾，不扩 scope。新增 v0.5「Protocol Currency」主线：catalog 的 `@modelcontextprotocol/sdk` 升到 v2 线；transport 适配无状态协议核心（废除 initialize 握手与 `Mcp-Session-Id` 依赖、`Mcp-Method` / `Mcp-Name` 路由头、移除或重定义 `stateful` 选项）；评估用 MRTR `resultType: 'input_required'` 承载 Prisma 写入确认（additive，不替换现有 previewToken 协议）；tools/list 带 `ttlMs` / `cacheScope` 缓存提示。Prisma 7 升级路径作为并行调研（ADR-035）。GraphQL、Hub、control plane 继续后置 v0.6+。

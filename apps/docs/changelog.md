@@ -13,6 +13,15 @@ This page summarizes the user-visible product changes by alpha line. For enginee
 - `registerTool` now passes the Zod object to the SDK directly (Standard Schema); the SDK validates tool inputs before the handler runs.
 - Under the hood the dependency moved from `@modelcontextprotocol/sdk` (v1 maintenance line) to the v2 split packages `@modelcontextprotocol/server` + `@modelcontextprotocol/node`.
 
+### Added
+
+- Optional `cacheHints` on all three transports (`createStdioServer` / `createHttpServer` / `createWebHandler`) for 2026-07-28 clients (SEP-2549). The conservative defaults (`ttlMs: 0`, `cacheScope: 'private'`) are emitted automatically; stable read-only surfaces can opt into longer TTLs. Invalid hints fail at startup.
+
+### Evaluated, deferred
+
+- MRTR (`input_required`) write confirmation: the design was verified against the SDK and deferred with triggers recorded in ADR-036.
+- Prisma 7 upgrade path: the investigation concluded in ADR-037 — stay on 6.19.x; Prisma 7 support will be a new explicit-metadata integration mode when a real user appears.
+
 ### Breaking (0.x minor, per ADR-034)
 
 - The `stateful` option is removed from `createHttpServer` and `createWebHandler`.

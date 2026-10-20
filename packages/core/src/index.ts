@@ -1,3 +1,4 @@
+export type { BridgentCacheHint, BridgentCacheHints } from './cache-hints'
 export { defineTool } from './define-tool'
 export type { BridgentSourceKind, BridgentTool, BridgentToolCapability, BridgentToolMetadata } from './define-tool'
 export { createHttpServer } from './http'

@@ -1,5 +1,7 @@
+import type { BridgentCacheHints } from './cache-hints'
 import type { BridgentTool } from './define-tool'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
+import { validateCacheHints } from './cache-hints'
 import { maybeEmitInspectSummary } from './inspect-summary'
 import { renderLandingPage, wantsLandingPage } from './landing-page'
 import { registerTools } from './register'
@@ -8,6 +10,8 @@ export interface CreateWebHandlerOptions {
   name: string
   version: string
   tools: BridgentTool<any, any>[]
+  /** Optional cache hints for 2026-07-28 clients (SEP-2549). Defaults: ttlMs 0, cacheScope private. */
+  cacheHints?: BridgentCacheHints
 }
 
 export interface WebHandler {
@@ -28,9 +32,10 @@ export interface WebHandler {
  */
 export async function createWebHandler(opts: CreateWebHandlerOptions): Promise<WebHandler> {
   maybeEmitInspectSummary(opts, { kind: 'web' })
+  validateCacheHints(opts.cacheHints, 'cacheHints')
 
   const handler = createMcpHandler(() => {
-    const server = new McpServer({ name: opts.name, version: opts.version })
+    const server = new McpServer({ name: opts.name, version: opts.version }, { cacheHints: opts.cacheHints })
     registerTools(server, opts.tools)
     return server
   })

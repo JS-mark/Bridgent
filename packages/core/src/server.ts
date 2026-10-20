@@ -1,6 +1,8 @@
+import type { BridgentCacheHints } from './cache-hints'
 import type { BridgentTool } from './define-tool'
 import { McpServer } from '@modelcontextprotocol/server'
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
+import { validateCacheHints } from './cache-hints'
 import { maybeEmitInspectSummary } from './inspect-summary'
 import { registerTools } from './register'
 
@@ -8,6 +10,8 @@ export interface CreateStdioServerOptions {
   name: string
   version: string
   tools: BridgentTool<any, any>[]
+  /** Optional cache hints for 2026-07-28 clients (SEP-2549). Defaults: ttlMs 0, cacheScope private. */
+  cacheHints?: BridgentCacheHints
 }
 
 export interface StdioServerHandle {
@@ -24,8 +28,9 @@ export interface StdioServerHandle {
  */
 export async function createStdioServer(opts: CreateStdioServerOptions): Promise<StdioServerHandle> {
   maybeEmitInspectSummary(opts, { kind: 'stdio' })
+  validateCacheHints(opts.cacheHints, 'cacheHints')
   return serveStdio(() => {
-    const server = new McpServer({ name: opts.name, version: opts.version })
+    const server = new McpServer({ name: opts.name, version: opts.version }, { cacheHints: opts.cacheHints })
     registerTools(server, opts.tools)
     return server
   })
